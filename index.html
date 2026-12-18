@@ -118,7 +118,7 @@
       <article class="rule"><span class="rule-number" aria-hidden="true">01</span><div><h3>Qui hi pot participar</h3><p>El concurs està obert a totes les corals, independentment del seu estil, edat i configuració, sempre que siguin de Catalunya, el País Valencià o les Illes Balears.</p></div></article>
       <article class="rule"><span class="rule-number" aria-hidden="true">02</span><div><h3>Documentació de les corals</h3><p>Cada formació presenta una fotografia de grup i un vídeo d'una actuació. La direcció de cada coral s'encarrega de la documentació; els cantaires no han d'enviar res.</p></div></article>
       <article class="rule"><span class="rule-number" aria-hidden="true">03</span><div><h3>Repertori i material audiovisual</h3><p>El vídeo ha d'incloure dues cançons en llengua catalana i una en anglès. Les fotografies de grup poden acompanyar les fitxes de les corals. Els vídeos no es fan públics.</p></div></article>
-      <article class="rule"><span class="rule-number" aria-hidden="true">04</span><div><h3>Votació popular</h3><p>Del 18 al 28 de desembre de 2026, fins a les 20:00 h. Es permet un vot a títol personal i un vot en representació d'una coral cada dia, des del mateix navegador. No cal registrar-se.</p></div></article>
+      <article class="rule"><span class="rule-number" aria-hidden="true">04</span><div><h3>Votació popular</h3><p>De l'1 al 28 de desembre de 2026, fins a les 20:00 h. Es permet un vot a títol personal i un vot en representació d'una coral cada dia, des del mateix navegador. No cal registrar-se.</p></div></article>
       <article class="rule"><span class="rule-number" aria-hidden="true">05</span><div><h3>Classificació i resultat</h3><p>La classificació es va actualitzant durant el període de votació. El jurat tindrà en compte el vídeo de cada formació i la votació popular. El resultat del jurat es farà públic el 28 de desembre a les 20:01.</p></div></article>
       <article class="rule"><span class="rule-number" aria-hidden="true">06</span><div><h3>Concert de gala a Menorca</h3><p>El premi inclou el viatge i l'allotjament dels cantaires i de la direcció per participar en el concert del dissabte 17 de juny de 2028, davant de Ses Majestats els Reis.</p></div></article>
     </div></div><div class="last-call"><div><h3>La propera gran actuació comença aquí.</h3><p>Ajudeu la vostra coral a arribar a Menorca.</p></div><a class="btn" href="#class">Participa en la votació <span aria-hidden="true">↗</span></a></div></div></section>
@@ -139,7 +139,7 @@ const CORALS = [
   ["Cor Margalida","Illes Balears",409,53,"fotos/coral-05.jpg","CM"],
   ["Coral Vicent Pla","País Valencià",287,40,"fotos/coral-06.jpg","VP"],
   ["Veus de Calaponç","Illes Balears",302,43,"fotos/coral-07.jpg","VC"],
-  ["Cor Ginesta","Catalunya",349,48,"fotos/coral-13.jpg","CG"],
+  ["Cor Ginesta","Catalunya",3,0,"fotos/coral-13.jpg","CG"],
   ["Cor Enharmònics","País Valencià",316,42,"fotos/coral-08.jpg","CE"],
   ["Cor de la Vall d'Almansa","País Valencià",263,37,"fotos/coral-09.jpg","VA"],
   ["Orfeó Pere Rosselló","Illes Balears",378,51,"fotos/coral-10.jpg","PR"],
@@ -179,6 +179,20 @@ function ownVotes() {
   try { const data = JSON.parse(memory.get("manent-ginesta-vots")); return data && typeof data === "object" && !Array.isArray(data) ? data : {}; } catch { return {}; }
 }
 const random = (index,day) => {const x = Math.sin(index*127.1+day*311.7+9)*43758.5453; return x-Math.floor(x);};
+/* Última coral inscrita: comença amb pocs vots i en rep 0, 1, 2 o més cada 7 minuts. */
+const LAST_IN = CORALS.findIndex(choir => choir[3] === 0);
+const JOINED_AT = Date.UTC(2026, 11, 18, 19, 7);
+const SLOT = 7*60000;
+function recentVotes(at) {
+  const slots = Math.floor((Math.min(at,CLOSE_AT)-JOINED_AT)/SLOT);
+  let total = 0;
+  for(let slot=1;slot<=slots;slot++) {
+    const hour = new Date(JOINED_AT+slot*SLOT).getUTCHours(), x = random(5,slot);
+    if(hour < 8) total += x > .97 ? 1 : 0;
+    else total += x < .6 ? 0 : x < .85 ? 1 : x < .96 ? 2 : 4;
+  }
+  return total;
+}
 function votes(index, now, own) {
   const elapsed = Math.max(0, (Math.min(now.at,CLOSE_AT)-START_DAY)/86400000);
   const complete = Math.floor(elapsed);
@@ -186,6 +200,7 @@ function votes(index, now, own) {
   let total = CORALS[index][2];
   for(let day=0;day<complete;day++) total += daily(day);
   const raw = own[CORALS[index][0]];
+  if(index === LAST_IN) total += recentVotes(now.at);
   return total + Math.floor(daily(complete)*(elapsed-complete)) + (Number.isSafeInteger(raw) && raw > 0 ? raw : 0);
 }
 let region = "", search = "", chosen = 0, revealed = false;
@@ -205,7 +220,7 @@ function render() {
   $("updated").textContent = "Actualització: " + new Intl.DateTimeFormat("ca-ES",{timeZone:"Europe/Madrid",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}).format(now.date);
   const open = now.day >= START_DAY && now.at < CLOSE_AT, closed = now.at >= CLOSE_AT;
   $("vote-status").textContent = closed ? "Votació tancada · El resultat del jurat es farà públic a les 20:01" : open ? "Votació popular oberta" : "Votació a partir del 18 de desembre";
-  $("hero-status").textContent = closed ? "Votació tancada" : open ? "Votació oberta fins al 28 de desembre de 2026, a les 20:00 h" : "Votació del 18 al 28 de desembre de 2026";
+  $("hero-status").textContent = closed ? "Votació tancada" : open ? "Votació oberta fins al 28 de desembre de 2026, a les 20:00 h" : "Votació de l'1 al 28 de desembre de 2026";
   $("llista").innerHTML = displayed.map(item => `<tr class="${item.position === 0 ? "leader" : ""}"><td class="position">${String(item.position+1).padStart(2,"0")}</td><td><span class="choir-name">${escapeHTML(item.choir[0])}</span><span class="region-mobile">${escapeHTML(item.choir[1])}</span><div class="progress-track" aria-hidden="true"><span style="width:${100*item.count/ranked[0].count}%"></span></div></td><td class="region">${escapeHTML(item.choir[1])}</td><td class="votes">${formatNumber(item.count)}</td><td class="action-cell"><button class="vote-button" data-choir="${item.index}" aria-label="Vota ${escapeHTML(item.choir[0])}" ${open ? "" : "disabled"}>Vota <span aria-hidden="true">↗</span></button></td></tr>`).join("");
   $("empty").hidden = displayed.length > 0;
   $("results-note").textContent = `${displayed.length} de ${CORALS.length} corals · Posicions de la classificació general`;
